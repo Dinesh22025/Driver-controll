@@ -1,0 +1,62 @@
+COPY THIS ENTIRE SECTION INTO vision.py starting at line 220:
+
+        # Priority 1: SLEEPING - Eyes fully closed
+        if ear < self.EAR_CLOSED:
+            self.sleeping_ctr += 1
+            _log(f"[DETECT] Eyes closing! EAR={ear:.3f} < {self.EAR_CLOSED} | sleeping_ctr={self.sleeping_ctr}/{self.SLEEPING_FRAMES}")
+            if self.sleeping_ctr >= self.SLEEPING_FRAMES:
+                status, confidence = "sleeping", 0.95
+                _log(f"[ALERT] SLEEPING TRIGGERED!")
+                self.drowsy_ctr = 0
+                self.tired_ctr = 0
+                self.distract_ctr = 0
+        elif ear < self.EAR_DROWSY:
+            self.drowsy_ctr += 1
+            _log(f"[DETECT] Eyes half-closed! EAR={ear:.3f} < {self.EAR_DROWSY} | drowsy_ctr={self.drowsy_ctr}/{self.DROWSY_FRAMES}")
+            if self.drowsy_ctr >= self.DROWSY_FRAMES:
+                status, confidence = "drowsy", 0.88
+                _log(f"[ALERT] DROWSY TRIGGERED!")
+                self.tired_ctr = 0
+                self.distract_ctr = 0
+            if self.sleeping_ctr > 0:
+                self.sleeping_ctr -= 1
+        else:
+            if self.sleeping_ctr > 0:
+                self.sleeping_ctr -= 1
+            if self.drowsy_ctr > 0:
+                self.drowsy_ctr -= 1
+
+        # Priority 2: TIRED - Head tilted up/back
+        if status == "focused" and head_tilt_y < self.HEAD_UP:
+            self.tired_ctr += 1
+            _log(f"[DETECT] Head up/stretching! tired_ctr={self.tired_ctr}/{self.TIRED_FRAMES}")
+            if self.tired_ctr >= self.TIRED_FRAMES:
+                status, confidence = "tired", 0.82
+                _log(f"[ALERT] TIRED TRIGGERED!")
+                self.distract_ctr = 0
+        else:
+            if self.tired_ctr > 0:
+                self.tired_ctr -= 1
+
+        # Priority 3: DISTRACTED - Looking away
+        gaze_value = gaze * 100 if gaze < 1 else gaze
+        if status == "focused" and gaze_value > self.GAZE_MAX:
+            self.distract_ctr += 1
+            _log(f"[DETECT] Distraction! gaze={gaze_value:.2f}% > {self.GAZE_MAX}% | distract_ctr={self.distract_ctr}/{self.DISTRACT_FRAMES}")
+            if self.distract_ctr >= self.DISTRACT_FRAMES:
+                status, confidence = "distracted", 0.78
+                _log(f"[ALERT] DISTRACTED TRIGGERED!")
+        else:
+            if self.distract_ctr > 0:
+                self.distract_ctr -= 1
+
+        # Recovery
+        if status == "focused":
+            self.recover_ctr += 1
+            if self.recover_ctr >= self.RECOVER_FRAMES:
+                self.sleeping_ctr = 0
+                self.drowsy_ctr = 0
+                self.tired_ctr = 0
+                self.distract_ctr = 0
+        else:
+            self.recover_ctr = 0
